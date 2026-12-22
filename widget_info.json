@@ -1,0 +1,19 @@
+{
+  "type": "notification",
+  "minVersion": 409,
+  "name": "出行岛 · 公交地铁",
+  "business_setup": {
+    "id": "hyper_transit_island",
+    "renameable": false
+  },
+  "scene_setup": {
+    "pkg": "com.autonavi.minimap",
+    "scene": "template_v2"
+  },
+  "requirements": {
+    "packages": [
+      "com.autonavi.minimap",
+      "io.github.amadeusssssss.hypertransit"
+    ]
+  }
+}
