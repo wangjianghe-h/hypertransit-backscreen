@@ -1,0 +1,232 @@
+<Widget version="2" screenWidth="1080" scaleByDensity="false" transparentSurface="true" frameRate="1">
+  <Var name="s" expression="#view_width/336"/>
+  <Var name="aod" type="number" expression="0" const="true"/>
+  <Function name="readTransit">
+    <VariableCommand name="data" type="jsonO" expression="strToJson(@miui.focus.param)"/>
+    <VariableCommand name="param" type="jsonO" expression="jsonGetObject($data,'param_v2')"/>
+    <VariableCommand name="base" type="jsonO" expression="jsonGetObject($param,'baseInfo')"/>
+    <VariableCommand name="pic" type="jsonO" expression="jsonGetObject($param,'picInfo')"/>
+    <VariableCommand name="badge" type="string" expression="jsonGetString($pic,'pic')"/>
+    <ExternCommand command="sa_get_pic" strPara="@badge" condition="len(@badge)"/>
+    <VariableCommand name="ticker" type="string" expression="jsonGetString($param,'ticker')"/>
+    <VariableCommand name="label" type="string" expression="jsonGetString($base,'title')"/>
+    <VariableCommand name="body" type="string" expression="jsonGetString($base,'content')"/>
+    <VariableCommand name="sub" type="string" expression="jsonGetString($base,'subContent')"/>
+    <!-- The extended fields are optional. Legacy notifications still use baseInfo. -->
+    <VariableCommand name="rear" type="jsonO" expression="jsonGetObject($param,'htiRear')"/>
+    <VariableCommand name="rich" type="number" expression="eqs(jsonGetString($rear,'v'),'1')"/>
+    <VariableCommand name="rkind" type="string" expression="ifelse(#rich,jsonGetString($rear,'kind'),'')"/>
+    <VariableCommand name="rart" type="string" expression="ifelse(#rich,jsonGetString($rear,'art'),'')"/>
+    <VariableCommand name="rheader" type="string" expression="ifelse(#rich,jsonGetString($rear,'header'),'')"/>
+    <VariableCommand name="rcaption" type="string" expression="ifelse(#rich,jsonGetString($rear,'caption'),'')"/>
+    <VariableCommand name="reta" type="string" expression="ifelse(#rich,jsonGetString($rear,'eta'),'')"/>
+    <VariableCommand name="rmain" type="string" expression="ifelse(#rich,jsonGetString($rear,'main'),'')"/>
+    <VariableCommand name="rdescription" type="string" expression="ifelse(#rich,jsonGetString($rear,'description'),'')"/>
+    <VariableCommand name="rnote" type="string" expression="ifelse(#rich,jsonGetString($rear,'note'),'')"/>
+    <VariableCommand name="rwarning" type="string" expression="ifelse(#rich,jsonGetString($rear,'warning'),'')"/>
+    <VariableCommand name="rnextLine" type="string" expression="ifelse(#rich,jsonGetString($rear,'nextLine'),'')"/>
+    <VariableCommand name="rnextBus" type="string" expression="ifelse(#rich,jsonGetString($rear,'nextBus'),'')"/>
+    <VariableCommand name="rnextDir" type="string" expression="ifelse(#rich,jsonGetString($rear,'nextDir'),'')"/>
+    <VariableCommand name="rnextInfo" type="string" expression="ifelse(#rich,jsonGetString($rear,'nextInfo'),'')"/>
+    <VariableCommand name="rnextWarn" type="string" expression="ifelse(#rich,jsonGetString($rear,'nextWarn'),'')"/>
+    <VariableCommand name="rprogress" type="string" expression="ifelse(#rich,jsonGetString($rear,'progress'),'')"/>
+    <VariableCommand name="isWait" type="number" expression="eqs(@rkind,'waiting')"/>
+    <VariableCommand name="hasNext" type="number" expression="gt(len(@rnextLine),0)"/>
+    <!-- Allow a separate line for long transfer instructions. -->
+    <VariableCommand name="mins" type="number" expression="#isWait ** strMatches(@rmain,'^[0-9]{1,3}分钟$')"/>
+    <VariableCommand name="digits" type="string" expression="ifelse(#mins,strReplace(@rmain,'分钟',''),'')"/>
+    <VariableCommand name="splitPoint" type="number" expression="ifelse(eqs(@rkind,'riding') ** !len(@rnote) ** ge(len(@rdescription),13),max(strIndexOf(@rdescription,'换乘 '),strIndexOf(@rdescription,'至 ')),-1)"/>
+    <VariableCommand name="rnote" type="string" condition="gt(#splitPoint,0)" expression="strTrim(substr(@rdescription,#splitPoint))"/>
+    <VariableCommand name="rdescription" type="string" condition="gt(#splitPoint,0)" expression="strTrim(substr(@rdescription,0,#splitPoint))"/>
+    <VariableCommand name="hasNote" type="number" expression="gt(len(@rnote),0)"/>
+    <VariableCommand name="hasTitle" type="number" expression="gt(len(@rheader),0)"/>
+    <VariableCommand name="pct" type="number" expression="ifelse(#rich,int(@rprogress),-1)"/>
+    <VariableCommand name="tight" type="number" expression="#hasNote || #hasNext"/>
+    <!-- Two live buses share a row grid. Unknown or long service messages keep the full-width layout. -->
+    <VariableCommand name="pairSep" type="number" expression="strIndexOf(@rnextInfo,' · ')"/>
+    <VariableCommand name="otherMinutes" type="string" expression="ifelse(gt(#pairSep,0),substr(@rnextInfo,0,#pairSep),@rnextInfo)"/>
+    <VariableCommand name="otherStops" type="string" expression="ifelse(gt(#pairSep,0),substr(@rnextInfo,#pairSep+3),'')"/>
+    <VariableCommand name="duo" type="number" expression="#mins ** #hasNext ** eqs(@rnextBus,'1') ** len(@rdescription) ** len(@otherStops) ** strMatches(@otherMinutes,'^[0-9]{1,2}分钟$') ** le(len(@digits),2) ** le(len(@rnextLine),4) ** le(len(@rheader),5) ** le(len(@rcaption),9) ** le(len(@rnextDir),9) ** le(len(@rdescription),8) ** le(len(@otherStops),8)"/>
+    <VariableCommand name="otherDigits" type="string" expression="ifelse(#duo,strReplace(@otherMinutes,'分钟',''),'')"/>
+    <VariableCommand name="portPos" type="number" expression="strLastIndexOf(@rheader,substr('()',0,1))"/>
+    <VariableCommand name="hasPort" type="number" expression="#isWait ** gt(#portPos,0) ** strEndsWith(@rheader,substr('(口)',1)) ** !#duo ** le(len(@rheader)-#portPos,6)"/>
+    <VariableCommand name="port" type="string" expression="ifelse(#hasPort,substr(@rheader,#portPos+1,len(@rheader)-#portPos-2),'')"/>
+    <VariableCommand name="heading" type="string" expression="ifelse(#hasPort,substr(@rheader,0,#portPos),@rheader)"/>
+    <VariableCommand name="portW" type="number" expression="ifelse(#hasPort,11+len(@port)*9,0)"/>
+    <VariableCommand name="headW" type="number" expression="ifelse(#duo ** len(@reta),67,#hasPort,135-#portW,140)"/>
+    <VariableCommand name="badgeY" type="number" expression="ifelse(#duo,114,#tight,100,#rich,108,118)"/>
+    <VariableCommand name="nextWidth" type="number" expression="ifelse(eqs(@rnextBus,'1'),max(25,min(50,8+len(@rnextLine)*7)),max(34,min(64,7+len(@rnextLine)*10)))"/>
+    <!-- Legacy template_v2 -->
+    <VariableCommand name="waiting" type="number" expression="len(@ticker) ** len(@body) ** eqs(@body,@sub) ** !eqs(@ticker,@label)"/>
+    <VariableCommand name="top" type="string" expression="ifelse(#waiting,@body,@label)"/>
+    <VariableCommand name="main" type="string" expression="ifelse(#waiting,@label,len(@body),@body,len(@ticker),@ticker,@label)"/>
+    <VariableCommand name="foot" type="string" expression="ifelse(#waiting,@ticker,@sub)"/>
+    <VariableCommand name="top" type="string" condition="eqs(@main,@top)" expression="''"/>
+    <VariableCommand name="foot" type="string" condition="eqs(@main,@foot) || eqs(@top,@foot)" expression="''"/>
+    <VariableCommand name="actionArt" type="string" expression="ifelse(eqs(@label,'已到达'),'arrive',strContains(@label,'出站'),'exit',strContains(@label,'换乘'),'transfer',strContains(@label,'步行') || strContains(@label,'偏航'),'map','')"/>
+    <VariableCommand name="rail" type="number" expression="strContains(@sub,'号线') || strContains(@sub,'地铁')"/>
+    <VariableCommand name="road" type="number" expression="strContains(@sub,'路 ') || strContains(@sub,'公交')"/>
+    <VariableCommand name="deep" type="number" expression="-1"/>
+    <FunctionCommand target="sampleBadge" condition="#waiting ** !#rich" delay="320"/>
+  </Function>
+  <!-- Sample the solid area above the digits. Bus badges have a pale field, metro uses a line colour. -->
+  <VariableBinders>
+    <MiPaletteBinder name="chipTone" actionType="get_main_color_int" queryAtStart="0" imageName="'lineIcon'" columns="isdeep"
+                     samplingBounds="0.30*#lineIcon.bmp_width,0.12*#lineIcon.bmp_height,0.59*#lineIcon.bmp_width,0.22*#lineIcon.bmp_height">
+      <Variable name="deep" column="isdeep" type="number"/>
+      <Trigger/>
+    </MiPaletteBinder>
+  </VariableBinders>
+  <Function name="sampleBadge">
+    <BinderCommand name="chipTone" command="refresh" condition="#waiting ** gt(#lineIcon.bmp_width,10)"/>
+  </Function>
+  <Var name="vehicle" type="string" expression="ifelse(#rich,@rart,#waiting,ifelse(eq(#deep,0),'bus',eq(#deep,1),'metro','map'),len(@actionArt),@actionArt,#rail,'metro',#road,'bus','map')"/>
+  <!-- The clock occupies the upper right. Dimensions are in 336-wide template units. -->
+  <Var name="trainArt" expression="eqs(@vehicle,'metro')"/>
+  <Var name="busArt" expression="eqs(@vehicle,'bus')"/>
+  <Var name="artWidth" expression="ifelse(#duo,0.88,#tight || #hasTitle,0.82,1)*ifelse(#trainArt,179.4,#busArt,168,eqs(@vehicle,'transfer'),143,eqs(@vehicle,'exit'),154,158)"/>
+  <Var name="artHeight" expression="#artWidth*ifelse(#trainArt,733/2145,eqs(@vehicle,'exit'),735/2138,eqs(@vehicle,'transfer'),751/2094,1/3)"/>
+  <Var name="artBottom" expression="ifelse(#duo,89,#tight,85,#hasTitle,92,#trainArt,96.5,#busArt,97.5,eqs(@vehicle,'map'),98,96)"/>
+  <Var name="charcoal" type="string" expression="ifelse(#aod,'#F4F5F6','#111214')"/>
+  <Var name="muted" type="string" expression="ifelse(#aod,'#BCBEC1','#51545A')"/>
+  <Var name="blue" type="string" expression="ifelse(#aod,'#70ACFF','#246FE5')"/>
+  <Var name="amber" type="string" expression="ifelse(#aod,'#FFBE70','#AA5400')"/>
+  <Var name="danger" type="string" expression="ifelse(#aod,'#FF8D87','#B52620')"/>
+  <Var name="etaFill" type="string" expression="ifelse(#aod,'#202A39','#ADFFFFFF')"/>
+  <Var name="etaInk" type="string" expression="ifelse(#aod,'#A4C9FF','#36567B')"/>
+  <Var name="ruleColor" type="string" expression="ifelse(#aod,'#44484E','#C5C9CE')"/>
+  <!-- HyperOS Text.color accepts a literal or @string. Inline expressions turn black in AOD. -->
+  <Var name="mainInk" type="string" expression="ifelse(eqs(@rwarning,'main'),@amber,eqs(@rwarning,'danger'),@danger,@charcoal)"/>
+  <Var name="detailInk" type="string" expression="ifelse(eqs(@rwarning,'text'),@amber,eqs(@rwarning,'danger'),@danger,gt(#splitPoint,0),@muted,@blue)"/>
+  <Var name="noteInk" type="string" expression="ifelse(eqs(@rwarning,'note'),@amber,gt(#splitPoint,0),@blue,@muted)"/>
+  <Var name="nextLineInk" type="string" expression="ifelse(eqs(@rnextBus,'1'),'#14223D','#FFFFFF')"/>
+  <Var name="nextInfoInk" type="string" expression="ifelse(eqs(@rnextWarn,'1'),@amber,@blue)"/>
+  <Rectangle w="#view_width" h="#view_height" fillColor="#101112"/>
+  <Rectangle visibility="!#aod" w="#view_width" h="#view_height">
+    <FillShaders><LinearGradient x="0" y="0" x1="0" y1="#view_height">
+      <GradientStop position="0" color="#CED0D3"/>
+      <GradientStop position="0.42" color="#E4E6E9"/>
+      <GradientStop position="1" color="#FBFCFD"/>
+    </LinearGradient></FillShaders>
+  </Rectangle>
+  <Group y="(#view_height-204*#s)/2">
+    <Group x="(215.55-#artWidth/2)*#s" y="(#artBottom-#artHeight)*#s">
+      <Rectangle visibility="!#aod" x="0" y="(#artHeight-ifelse(#trainArt,10,9))*#s" w="#artWidth*#s" h="11*#s">
+        <FillShaders><RadialGradient x="#artWidth*#s/2" y="5.5*#s" rX="#artWidth*#s/2" rY="5.5*#s">
+          <GradientStop position="0" color="#441D2531"/>
+          <GradientStop position="0.58" color="#2A1D2531"/>
+          <GradientStop position="1" color="#001D2531"/>
+        </RadialGradient></FillShaders>
+      </Rectangle>
+      <Image srcExp="'assets/'+@vehicle+'.webp'" x="0" y="0" w="#artWidth*#s" h="#artHeight*#s"/>
+    </Group>
+    <Group x="123*#s">
+      <Image name="lineIcon" x="0" y="(#badgeY-11)*#s" w="22*#s" h="22*#s" srcExp="@badge" srcType="BitmapVar"/>
+      <Image visibility="eqs(@miui.focus.pic_mc_transit_status,'failed') || !len(@badge)" x="0" y="(#badgeY-11)*#s" w="22*#s" h="22*#s" srcExp="'com.autonavi.minimap'" srcType="ApplicationIcon"/>
+      <Group visibility="#rich">
+        <Text name="mheader" x="-4000" alpha="1" textExp="@heading" size="13.25*#s"/>
+        <Text x="(0)*#s" y="(ifelse(ge(#pct,0),25,29))*#s" w="#headW*#s" textExp="@heading" alignV="center" color="@charcoal"
+              size="13.25*#s*min(1,max(0.714,(#headW-2)*#s/max(1,#mheader.text_width)))" multiLine="false" ellipsis="true" />
+        <Group visibility="#hasPort" x="(min(#headW,#mheader.text_width/#s)+4)*#s" y="29*#s">
+          <Rectangle y="-8*#s" w="#portW*#s" h="16*#s" cornerRadiusExp="5*#s" fillColor="@etaFill"/>
+          <Text x="#portW*#s/2" align="center" alignV="center" textExp="@port" size="10.5*#s" color="@etaInk"/>
+        </Group>
+        <Group visibility="ge(#pct,0)" y="ifelse(#hasTitle,36,29)*#s">
+          <Rectangle w="137*#s" h="2*#s" cornerRadiusExp="1*#s" fillColor="@ruleColor"/>
+          <Rectangle w="min(100,max(0,#pct))*1.37*#s" h="2*#s" cornerRadiusExp="1*#s" fillColor="@blue"/>
+          <Circle x="min(100,max(0,#pct))*1.37*#s" y="1*#s" r="2.4*#s" fillColor="@blue"/>
+          <Circle x="min(100,max(0,#pct))*1.37*#s" y="1*#s" r="1*#s" fillColor="#FFFFFF"/>
+        </Group>
+        <Group visibility="#duo">
+          <Group visibility="len(@reta)" x="106*#s" y="29*#s">
+            <Rectangle x="-34*#s" y="-8.5*#s" w="68*#s" h="17*#s" cornerRadiusExp="8.5*#s" fillColor="@etaFill"/>
+            <Text textExp="@reta" align="center" alignV="center" size="10.5*#s" color="@etaInk"/>
+          </Group>
+          <Group y="114*#s">
+            <Text name="direction1" x="-4000" alpha="1" textExp="@rcaption" size="13.5*#s"/>
+            <Text x="29*#s" y="-9*#s" alignV="center" color="@charcoal" textExp="@rcaption" size="13.5*#s*min(1,max(0.70,89*#s/max(1,#direction1.text_width)))" w="91*#s" multiLine="false" ellipsis="true"/>
+            <Text x="29*#s" y="10*#s" alignV="center" color="@muted" textExp="@rdescription" size="11*#s" w="91*#s" multiLine="false" ellipsis="true"/>
+            <Text x="154*#s" y="-1*#s" align="right" alignV="center" color="@blue" textExp="@digits" size="22*#s"/>
+            <Text x="187*#s" y="2*#s" align="right" alignV="center" color="@blue" text="分钟" size="12*#s"/>
+          </Group>
+          <Rectangle y="138*#s" w="187*#s" h="0.6*#s" fillColor="@ruleColor"/>
+          <Group y="162*#s">
+            <Rectangle y="-11*#s" w="22*#s" h="22*#s" cornerRadiusExp="8*#s" fillColor="@blue"/>
+            <Rectangle y="-11*#s" w="22*#s" h="20.5*#s" cornerRadiusExp="7.8*#s" fillColor="#E8F0FC"/>
+            <Text name="secondLineMeter" x="-4000" alpha="1" textExp="@rnextLine" size="11*#s"/>
+            <Text x="11*#s" y="-1*#s" align="center" alignV="center" textExp="@rnextLine" size="11*#s*min(1,19*#s/max(1,#secondLineMeter.text_width))" color="#14223D"/>
+          </Group>
+          <Group y="162*#s">
+            <Text name="direction2" x="-4000" alpha="1" textExp="@rnextDir" size="13.5*#s"/>
+            <Text x="29*#s" y="-9*#s" alignV="center" color="@charcoal" textExp="@rnextDir" size="13.5*#s*min(1,max(0.70,89*#s/max(1,#direction2.text_width)))" w="91*#s" multiLine="false" ellipsis="true"/>
+            <Text x="29*#s" y="10*#s" alignV="center" color="@muted" textExp="@otherStops" size="11*#s" w="91*#s" multiLine="false" ellipsis="true"/>
+            <Text x="154*#s" y="-1*#s" align="right" alignV="center" color="@charcoal" textExp="@otherDigits" size="22*#s"/>
+            <Text x="187*#s" y="2*#s" align="right" alignV="center" color="@charcoal" text="分钟" size="12*#s"/>
+          </Group>
+        </Group>
+        <Group visibility="!#duo">
+        <Text name="mcaption" x="-4000" alpha="1" textExp="@rcaption" size="13.25*#s"/>
+        <Text x="(27)*#s" y="(#badgeY)*#s" w="(ifelse(len(@reta),86,160))*#s" textExp="@rcaption" alignV="center" color="@muted"
+              size="13.25*#s*min(1,max(0.714,((ifelse(len(@reta),86,160))-2)*#s/max(1,#mcaption.text_width)))" multiLine="false" ellipsis="true" />
+        <Rectangle visibility="gt(len(@reta),0)" x="118*#s" y="(#badgeY-9)*#s" w="69*#s" h="18*#s" cornerRadiusExp="9*#s" fillColor="@etaFill"/>
+        <Text name="meta" x="-4000" alpha="1" textExp="@reta" size="11*#s"/>
+        <Text x="152.5*#s" y="(#badgeY)*#s" w="(62)*#s" textExp="@reta" alignV="center" color="@etaInk"
+              size="11*#s*min(1,max(0.783,((62)-2)*#s/max(1,#meta.text_width)))" multiLine="false" ellipsis="true" align="center"/>
+        <Group visibility="#mins" y="ifelse(#hasNext,129,142)*#s">
+          <Text name="minuteValue" x="0" y="0" textExp="@digits" size="ifelse(gt(len(@digits),2),23,29)*#s" alignV="center" color="@mainInk"/>
+          <Text x="#minuteValue.text_width+3.5*#s" y="2.5*#s" text="分钟" size="17.5*#s" alignV="center" color="@mainInk"/>
+        </Group>
+        <Group visibility="!#mins">
+        <Text name="mmain" x="-4000" alpha="1" textExp="@rmain" size="ifelse(#tight,21.5,24)*#s"/>
+        <Text x="(0)*#s" y="(ifelse(#tight,129,ifelse(len(@rdescription),142,149)))*#s" w="(ifelse(#hasNext ** #isWait ** len(@rdescription),112,187))*#s" textExp="@rmain" alignV="center" color="@mainInk"
+              size="ifelse(#tight,21.5,24)*#s*min(1,max(0.423,((ifelse(#hasNext ** #isWait ** len(@rdescription),112,187))-2)*#s/max(1,#mmain.text_width)))" multiLine="false" ellipsis="true" />
+        </Group>
+        <Group visibility="#hasNext ** #isWait">
+        <Text name="mstops" x="-4000" alpha="1" textExp="@rdescription" size="14*#s"/>
+        <Text x="(187)*#s" y="(131.5)*#s" w="(74)*#s" textExp="@rdescription" alignV="center" color="@blue"
+              size="14*#s*min(1,max(0.667,((74)-2)*#s/max(1,#mstops.text_width)))" multiLine="false" ellipsis="true" align="right"/>
+        </Group>
+        <Group visibility="!(#hasNext ** #isWait)">
+        <Text name="mdescription" x="-4000" alpha="1" textExp="@rdescription" size="13.25*#s"/>
+        <Text x="(0)*#s" y="(ifelse(#tight,154,174))*#s" w="(187)*#s" textExp="@rdescription" alignV="center" color="@detailInk"
+              size="13.25*#s*min(1,max(0.714,((187)-2)*#s/max(1,#mdescription.text_width)))" multiLine="false" ellipsis="true" />
+        </Group>
+        <Text name="mnote" x="-4000" alpha="1" textExp="@rnote" size="12.25*#s"/>
+        <Text x="(0)*#s" y="(177.5)*#s" w="(187)*#s" textExp="@rnote" alignV="center" color="@noteInk"
+              size="12.25*#s*min(1,max(0.817,((187)-2)*#s/max(1,#mnote.text_width)))" multiLine="false" ellipsis="true" />
+        <Group visibility="#hasNext" y="ifelse(#isWait,172,178)*#s">
+          <Rectangle visibility="#isWait" y="-19*#s" w="187*#s" h="0.6*#s" fillColor="@ruleColor"/>
+          <Rectangle y="-8*#s" w="#nextWidth*#s" h="16*#s" cornerRadiusExp="5*#s" fillColor="@blue"/>
+          <Rectangle visibility="eqs(@rnextBus,'1')" y="-8*#s" w="#nextWidth*#s" h="14.5*#s" cornerRadiusExp="4*#s" fillColor="#E1EBFD"/>
+        <Text name="mnextLine" x="-4000" alpha="1" textExp="@rnextLine" size="11*#s"/>
+        <Text x="(#nextWidth/2)*#s" y="(ifelse(eqs(@rnextBus,'1'),-1,0))*#s" w="(#nextWidth-1)*#s" textExp="@rnextLine" alignV="center" color="@nextLineInk"
+              size="11*#s*min(1,max(0.727,((#nextWidth-1)-2)*#s/max(1,#mnextLine.text_width)))" multiLine="false" ellipsis="true" align="center"/>
+        <Text name="mnextInfo" x="-4000" alpha="1" textExp="@rnextInfo" size="11*#s"/>
+        <Text x="(187)*#s" y="(0)*#s" w="(91)*#s" textExp="@rnextInfo" alignV="center" color="@nextInfoInk"
+              size="11*#s*min(1,max(0.783,((91)-2)*#s/max(1,#mnextInfo.text_width)))" multiLine="false" ellipsis="true" align="right"/>
+        <Text name="mnextDir" x="-4000" alpha="1" textExp="@rnextDir" size="11*#s"/>
+        <Text x="(28+max(0,#nextWidth-23))*#s" y="(0)*#s" w="(187-#nextWidth-10-min(91,#mnextInfo.text_width/#s))*#s" textExp="@rnextDir" alignV="center" color="@charcoal"
+              size="11*#s*min(1,max(0.783,((187-#nextWidth-10-min(91,#mnextInfo.text_width/#s))-2)*#s/max(1,#mnextDir.text_width)))" multiLine="false" ellipsis="true" />
+        </Group>
+        </Group>
+      </Group>
+      <Group visibility="!#rich">
+      <Text name="topMeter" x="-4000" alpha="1" textExp="@top" size="13*#s" />
+      <Text x="27*#s" y="118*#s" w="161*#s" textExp="@top" alignV="center" color="@muted" 
+            size="13*#s*min(1,max(0.846,(161-3)*#s/max(1,#topMeter.text_width)))" multiLine="false" ellipsis="true"/>
+      <Text name="mainMeter" x="-4000" alpha="1" textExp="@main" size="31*#s" />
+      <Text x="0*#s" y="151*#s" w="188*#s" textExp="@main" alignV="center" color="@charcoal" 
+            size="31*#s*min(1,max(0.355,(188-3)*#s/max(1,#mainMeter.text_width)))" multiLine="false" ellipsis="true"/>
+      <Text name="footMeter" x="-4000" alpha="1" textExp="@foot" size="13.25*#s" />
+      <Text x="0*#s" y="183*#s" w="186*#s" textExp="@foot" alignV="center" color="@blue" 
+            size="13.25*#s*min(1,max(0.786,(186-3)*#s/max(1,#footMeter.text_width)))" multiLine="false" ellipsis="true"/>
+      </Group>
+    </Group>
+  </Group>
+  <ExternalCommands>
+    <Trigger action="init"><FunctionCommand target="readTransit"/></Trigger>
+    <Trigger action="params_transferred"><FunctionCommand target="readTransit"/></Trigger>
+    <Trigger action="enterAod"><VariableCommand name="aod" type="number" expression="1"/></Trigger>
+    <Trigger action="exitAod"><VariableCommand name="aod" type="number" expression="0"/></Trigger>
+  </ExternalCommands>
+</Widget>
